@@ -1,0 +1,133 @@
+version: '3.8'
+
+services:
+  # n8n Workflow Automation
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: nam-n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=changeme
+      - N8N_HOST=0.0.0.0
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=all
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=all
+      - WEBHOOK_URL=http://n8n:5678/
+    volumes:
+      - ./n8n-workflows:/home/node/.n8n
+      - ./n8n-credentials:/home/node/.n8n/credentials
+      - ./src:/src:ro
+      - ./config:/config:ro
+    networks:
+      - nam-network
+    depends_on:
+      - redis
+      - postgres
+
+  # Redis para comunicación interna
+  redis:
+    image: redis:7-alpine
+    container_name: nam-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - nam-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # PostgreSQL para Feature Store
+  postgres:
+    image: postgres:15-alpine
+    container_name: nam-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=nam
+      - POSTGRES_PASSWORD=changeme
+      - POSTGRES_DB=nam_features
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - nam-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nam"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Prometheus para métricas
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: nam-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    networks:
+      - nam-network
+
+  # Grafana para visualización
+  grafana:
+    image: grafana/grafana:latest
+    container_name: nam-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=changeme
+      - GF_INSTALL_PLUGINS=redis-datasource
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./config/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./config/grafana/datasources:/etc/grafana/provisioning/datasources
+    networks:
+      - nam-network
+    depends_on:
+      - prometheus
+
+  # NAM Decision Engine Service
+  nam-decision:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nam-decision-engine
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NAM_CONFIG_PATH=/config/nam_config.json
+    volumes:
+      - ./src:/app/src
+      - ./config:/config
+      - ./data:/data
+    networks:
+      - nam-network
+    depends_on:
+      - redis
+      - postgres
+    command: python3 -m src.nam.decision.decision_engine
+
+networks:
+  nam-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+  postgres-data:
+  prometheus-data:
+  grafana-data:

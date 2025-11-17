@@ -1,0 +1,147 @@
+{
+  "system": {
+    "name": "NAM - Neural Adaptive Motor",
+    "version": "1.0.0-alpha",
+    "environment": "development"
+  },
+  "decision_engine": {
+    "n_actions": 10,
+    "n_features": 50,
+    "transition_threshold": 1000,
+    "thresholds": {
+      "autonomous": 0.70,
+      "review": 0.55,
+      "discard": 0.55
+    },
+    "discount_factor": 0.95,
+    "exploration_rate_initial": 0.3,
+    "exploration_decay": 0.95
+  },
+  "bandits": {
+    "cold_start_algorithm": "thompson_sampling",
+    "exploitation_algorithm": "linucb",
+    "alpha_prior": 1.0,
+    "beta_prior": 1.0,
+    "ucb_alpha": 1.0
+  },
+  "drift_detection": {
+    "enabled": true,
+    "methods": [
+      "ks_test",
+      "chi_square",
+      "mmd",
+      "wasserstein"
+    ],
+    "consensus_threshold": 0.5,
+    "baseline_window": 10000,
+    "update_baseline": true,
+    "thresholds": {
+      "low": 0.1,
+      "medium": 0.3,
+      "high": 0.5,
+      "critical": 0.7
+    }
+  },
+  "metrics": {
+    "collection_interval_ms": 1000,
+    "aggregation_windows": [
+      "1m",
+      "5m",
+      "1h",
+      "1d"
+    ],
+    "core_metrics": [
+      "latency_p50",
+      "latency_p95",
+      "latency_p99",
+      "throughput_rps",
+      "error_rate",
+      "availability"
+    ]
+  },
+  "slo": {
+    "availability_target": 0.999,
+    "latency_p95_ms": 200,
+    "latency_p99_ms": 500,
+    "error_budget_monthly": 0.001
+  },
+  "redis": {
+    "host": "localhost",
+    "port": 6379,
+    "db": 0,
+    "channels": {
+      "events": "nam:events:stream",
+      "metrics": "nam:metrics:stream",
+      "decisions": "nam:decisions:stream",
+      "drift": "nam:drift:stream",
+      "learning": "nam:learning:stream"
+    }
+  },
+  "storage": {
+    "immutable_log_path": "/data/nam/immutable_log.db",
+    "feature_store_path": "/data/nam/features.db",
+    "model_checkpoint_path": "/data/nam/models/"
+  },
+  "orchestration": {
+    "cycle_mode": "hybrid",
+    "tactical_loop_interval_ms": 200,
+    "strategic_loop_interval_ms": 300000,
+    "max_concurrent_decisions": 10
+  },
+  "hypothesis": {
+    "max_hypotheses": 100,
+    "min_probability": 0.3,
+    "evolution_rate": 0.1,
+    "crossover_rate": 0.7,
+    "elite_size": 10,
+    "tournament_size": 5,
+    "min_evidence": 10
+  },
+  "coherence": {
+    "check_interval_seconds": 60,
+    "max_violations_tolerated": 5,
+    "severity_threshold": 0.7
+  },
+  "rewards": {
+    "weights": {
+      "performance": 0.4,
+      "cost": 0.3,
+      "reliability": 0.3
+    },
+    "normalization": "auto",
+    "adaptive_weighting": true
+  },
+  "sac": {
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "tau": 0.005,
+    "alpha": 0.2,
+    "buffer_size": 1000000,
+    "batch_size": 256,
+    "network_architecture": [256, 128, 64]
+  },
+  "cvar": {
+    "confidence_level": 0.95,
+    "risk_tolerance": 0.1,
+    "optimization_method": "cvxpy"
+  },
+  "safety": {
+    "circuit_breaker": {
+      "failure_threshold": 5,
+      "recovery_timeout_seconds": 60
+    },
+    "rate_limiting": {
+      "max_decisions_per_minute": 100,
+      "max_experiments_per_hour": 10
+    },
+    "rollback": {
+      "auto_rollback_enabled": true,
+      "snapshot_retention": 10
+    }
+  },
+  "logging": {
+    "level": "INFO",
+    "format": "json",
+    "output": "stdout"
+  }
+}

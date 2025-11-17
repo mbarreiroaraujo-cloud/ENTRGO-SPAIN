@@ -1,0 +1,118 @@
+{
+  "name": "NAM Complete System - Full Cycle",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "nam/complete/cycle",
+        "options": {},
+        "responseMode": "responseNode"
+      },
+      "id": "webhook_complete_cycle",
+      "name": "Webhook - Start Complete Cycle",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 400]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "cd /home/user/Entrgo-spain && python3 -c \"from src.nam.core.nam_system import NAMSystem; import json; nam = NAMSystem(); result = nam.run_complete_cycle({{ JSON.parse($json.metrics) }}, {{ JSON.parse($json.context) }}); print(json.dumps(result.__dict__, default=str))\""
+      },
+      "id": "execute_nam_cycle",
+      "name": "Execute NAM Complete Cycle",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [500, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.success }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "check_success",
+      "name": "Check Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [750, 400]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /home/user/Entrgo-spain/src/nam/hypothesis/hypothesis_engine.py evolve"
+      },
+      "id": "evolve_hypotheses",
+      "name": "Evolve Hypotheses",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /home/user/Entrgo-spain/src/nam/coherence/coherence_agent.py check --state '{{ JSON.stringify($json) }}'"
+      },
+      "id": "coherence_check",
+      "name": "Coherence Check",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1000, 500]
+    },
+    {
+      "parameters": {
+        "url": "http://prometheus:9090/api/v1/query",
+        "method": "POST",
+        "body": {
+          "query": "nam_cycle_duration_seconds"
+        }
+      },
+      "id": "update_metrics",
+      "name": "Update Prometheus Metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [1250, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "respond",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1500, 400]
+    }
+  ],
+  "connections": {
+    "webhook_complete_cycle": {
+      "main": [[{"node": "execute_nam_cycle", "type": "main", "index": 0}]]
+    },
+    "execute_nam_cycle": {
+      "main": [[{"node": "check_success", "type": "main", "index": 0}]]
+    },
+    "check_success": {
+      "main": [
+        [{"node": "evolve_hypotheses", "type": "main", "index": 0}],
+        [{"node": "coherence_check", "type": "main", "index": 0}]
+      ]
+    },
+    "evolve_hypotheses": {
+      "main": [[{"node": "update_metrics", "type": "main", "index": 0}]]
+    },
+    "coherence_check": {
+      "main": [[{"node": "update_metrics", "type": "main", "index": 0}]]
+    },
+    "update_metrics": {
+      "main": [[{"node": "respond", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
