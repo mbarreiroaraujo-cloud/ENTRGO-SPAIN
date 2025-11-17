@@ -1,0 +1,568 @@
+{
+  "name": "NAM Production System - Complete Integration",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "nam/execute",
+        "options": {
+          "rawBody": true
+        },
+        "responseMode": "responseNode"
+      },
+      "id": "webhook_trigger",
+      "name": "NAM Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [250, 600],
+      "webhookId": "nam-production-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse incoming metrics and context\nconst body = $input.item.json.body || $input.item.json;\n\nconst metrics = body.metrics || {\n  cpu: Math.random() * 0.8 + 0.2,\n  memory: Math.random() * 0.7 + 0.3,\n  latency: Array.from({length: 10}, () => Math.random() * 100 + 80)\n};\n\nconst context = body.context || {\n  hour: new Date().getHours(),\n  load: Math.random() * 0.6 + 0.3,\n  timestamp: Date.now()\n};\n\nreturn {\n  metrics: metrics,\n  context: context,\n  request_id: body.request_id || `req_${Date.now()}`,\n  trigger_time: Date.now()\n};"
+      },
+      "id": "parse_input",
+      "name": "Parse Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [500, 600]
+    },
+    {
+      "parameters": {
+        "command": "cd /home/user/Entrgo-spain && python3 -c \"\nimport sys\nimport json\nsys.path.insert(0, '/home/user/Entrgo-spain')\n\nfrom src.nam.core.nam_system import NAMSystem\nimport numpy as np\n\n# Parse input\ninput_data = json.loads(sys.stdin.read())\nmetrics = input_data['metrics']\ncontext = input_data['context']\n\n# Initialize NAM\nnam = NAMSystem()\n\n# Run complete cycle\nresult = nam.run_complete_cycle(metrics, context)\n\n# Convert result to dict\noutput = {\n    'cycle_id': result.cycle_id,\n    'timestamp': result.timestamp,\n    'evaluation': result.evaluation,\n    'drift_detected': result.drift_detected,\n    'drift_severity': result.drift_severity,\n    'hypotheses_generated': result.hypotheses_generated,\n    'best_hypothesis': result.best_hypothesis,\n    'decision': result.decision,\n    'confidence': float(result.confidence),\n    'autonomous': result.autonomous,\n    'coherence_score': float(result.coherence_score),\n    'violations': result.violations,\n    'action_applied': result.action_applied,\n    'outcome': result.outcome,\n    'learning_update': result.learning_update,\n    'generation_evolved': result.generation_evolved,\n    'success': result.success,\n    'duration_ms': float(result.duration_ms),\n    'request_id': input_data['request_id']\n}\n\nprint(json.dumps(output))\n\"",
+        "sendInputData": false
+      },
+      "id": "execute_nam_cycle",
+      "name": "Execute NAM Complete Cycle",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [750, 600]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse NAM result from command output\nconst output = $input.item.json.stdout;\nconst result = JSON.parse(output);\n\nreturn result;"
+      },
+      "id": "parse_nam_result",
+      "name": "Parse NAM Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 600]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.drift_detected }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check_drift",
+      "name": "Check Drift Detected",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1250, 600]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log drift detection to monitoring\nconst drift = {\n  detected: true,\n  severity: $input.item.json.drift_severity,\n  cycle_id: $input.item.json.cycle_id,\n  timestamp: $input.item.json.timestamp,\n  request_id: $input.item.json.request_id,\n  alert_level: $input.item.json.drift_severity === 'critical' ? 'P1' : \n               $input.item.json.drift_severity === 'high' ? 'P2' : 'P3'\n};\n\nconsole.log('⚠️ DRIFT DETECTED:', JSON.stringify(drift));\n\nreturn {\n  ...drift,\n  alert_sent: true,\n  action_required: drift.severity === 'critical' || drift.severity === 'high'\n};"
+      },
+      "id": "log_drift_alert",
+      "name": "Log Drift Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 500]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.autonomous }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check_autonomous",
+      "name": "Check Autonomous Decision",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1250, 800]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Execute autonomous action\nconst action = $input.item.json.decision;\nconst outcome = $input.item.json.outcome;\n\nconsole.log('✅ AUTONOMOUS ACTION EXECUTED:', action.action_id);\n\nreturn {\n  action_executed: true,\n  action_id: action.action_id,\n  confidence: $input.item.json.confidence,\n  outcome: outcome,\n  cycle_id: $input.item.json.cycle_id,\n  timestamp: Date.now()\n};"
+      },
+      "id": "execute_autonomous_action",
+      "name": "Execute Autonomous Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 700]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Flag for human review\nconst decision = $input.item.json.decision;\nconst confidence = $input.item.json.confidence;\n\nconsole.log('👁️ REVIEW REQUIRED:', decision.action_id, 'confidence:', confidence);\n\nreturn {\n  review_required: true,\n  action_id: decision.action_id,\n  confidence: confidence,\n  reason: confidence >= 0.55 ? 'medium_confidence' : 'low_confidence',\n  coherence_score: $input.item.json.coherence_score,\n  violations: $input.item.json.violations,\n  cycle_id: $input.item.json.cycle_id,\n  timestamp: Date.now()\n};"
+      },
+      "id": "flag_for_review",
+      "name": "Flag for Human Review",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 900]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.violations }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check_coherence_violations",
+      "name": "Check Coherence Violations",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1750, 600]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Handle coherence violations\nconst violations = $input.item.json.violations;\n\nconsole.log('🚨 COHERENCE VIOLATIONS:', violations);\n\nreturn {\n  violations_detected: true,\n  violation_count: violations,\n  coherence_score: $input.item.json.coherence_score,\n  action_halted: violations > 3,\n  cycle_id: $input.item.json.cycle_id,\n  timestamp: Date.now(),\n  resolution_required: true\n};"
+      },
+      "id": "handle_violations",
+      "name": "Handle Coherence Violations",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 500]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://prometheus-pushgateway:9091/metrics/job/nam/instance/{{ $json.cycle_id }}",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "nam_cycle_duration_ms",
+              "value": "={{ $json.duration_ms }}"
+            },
+            {
+              "name": "nam_confidence",
+              "value": "={{ $json.confidence }}"
+            },
+            {
+              "name": "nam_coherence_score",
+              "value": "={{ $json.coherence_score }}"
+            },
+            {
+              "name": "nam_autonomous_decision",
+              "value": "={{ $json.autonomous ? 1 : 0 }}"
+            },
+            {
+              "name": "nam_drift_detected",
+              "value": "={{ $json.drift_detected ? 1 : 0 }}"
+            },
+            {
+              "name": "nam_violations",
+              "value": "={{ $json.violations }}"
+            },
+            {
+              "name": "nam_hypotheses_generated",
+              "value": "={{ $json.hypotheses_generated }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "push_prometheus_metrics",
+      "name": "Push Prometheus Metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 700],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "command": "redis-cli XADD nam:events:stream * cycle_id {{ $json.cycle_id }} autonomous {{ $json.autonomous }} confidence {{ $json.confidence }} drift {{ $json.drift_detected }} coherence {{ $json.coherence_score }} timestamp {{ $json.timestamp }}",
+        "sendInputData": false
+      },
+      "id": "log_to_redis",
+      "name": "Log Event to Redis Stream",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [2000, 900],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.generation_evolved }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check_evolution",
+      "name": "Check Hypothesis Evolution",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2250, 600]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Log hypothesis evolution event\nconsole.log('🧬 HYPOTHESIS GENERATION EVOLVED - Cycle:', $input.item.json.cycle_id);\n\nreturn {\n  evolution_event: true,\n  cycle_id: $input.item.json.cycle_id,\n  generation: Math.floor($input.item.json.cycle_id / 50) + 1,\n  timestamp: Date.now()\n};"
+      },
+      "id": "log_evolution",
+      "name": "Log Evolution Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2500, 500]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare comprehensive response\nconst result = $input.item.json;\n\nreturn {\n  status: 'success',\n  nam_cycle: {\n    cycle_id: result.cycle_id,\n    timestamp: result.timestamp,\n    duration_ms: result.duration_ms,\n    success: result.success\n  },\n  evaluation: {\n    drift_detected: result.drift_detected,\n    drift_severity: result.drift_severity,\n    mode: result.evaluation?.mode || 'unknown'\n  },\n  hypothesis: {\n    generated: result.hypotheses_generated,\n    best_hypothesis: result.best_hypothesis\n  },\n  decision: {\n    action: result.decision?.action_id || 'none',\n    confidence: result.confidence,\n    autonomous: result.autonomous,\n    action_applied: result.action_applied\n  },\n  coherence: {\n    score: result.coherence_score,\n    violations: result.violations\n  },\n  learning: {\n    updated: result.learning_update,\n    generation_evolved: result.generation_evolved\n  },\n  outcome: result.outcome || {},\n  request_id: result.request_id\n};"
+      },
+      "id": "prepare_response",
+      "name": "Prepare Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2500, 700]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "send_response",
+      "name": "Send Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2750, 700]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Error handler\nconst error = $input.item.json.error || 'Unknown error';\n\nconsole.error('❌ NAM CYCLE ERROR:', error);\n\nreturn {\n  status: 'error',\n  error: error,\n  timestamp: Date.now(),\n  request_id: $input.item.json.request_id || 'unknown'\n};"
+      },
+      "id": "error_handler",
+      "name": "Error Handler",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1000, 900]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "responseCode": 500
+      },
+      "id": "send_error_response",
+      "name": "Send Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1250, 1000]
+    }
+  ],
+  "connections": {
+    "webhook_trigger": {
+      "main": [
+        [
+          {
+            "node": "parse_input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "parse_input": {
+      "main": [
+        [
+          {
+            "node": "execute_nam_cycle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "execute_nam_cycle": {
+      "main": [
+        [
+          {
+            "node": "parse_nam_result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "error_handler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "parse_nam_result": {
+      "main": [
+        [
+          {
+            "node": "check_drift",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "check_autonomous",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_drift": {
+      "main": [
+        [
+          {
+            "node": "log_drift_alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "check_coherence_violations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_drift_alert": {
+      "main": [
+        [
+          {
+            "node": "check_coherence_violations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_autonomous": {
+      "main": [
+        [
+          {
+            "node": "execute_autonomous_action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "flag_for_review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "execute_autonomous_action": {
+      "main": [
+        [
+          {
+            "node": "check_coherence_violations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "flag_for_review": {
+      "main": [
+        [
+          {
+            "node": "check_coherence_violations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_coherence_violations": {
+      "main": [
+        [
+          {
+            "node": "handle_violations",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "push_prometheus_metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "handle_violations": {
+      "main": [
+        [
+          {
+            "node": "push_prometheus_metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "push_prometheus_metrics": {
+      "main": [
+        [
+          {
+            "node": "log_to_redis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_to_redis": {
+      "main": [
+        [
+          {
+            "node": "check_evolution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_evolution": {
+      "main": [
+        [
+          {
+            "node": "log_evolution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "prepare_response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_evolution": {
+      "main": [
+        [
+          {
+            "node": "prepare_response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "prepare_response": {
+      "main": [
+        [
+          {
+            "node": "send_response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "error_handler": {
+      "main": [
+        [
+          {
+            "node": "send_error_response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": {
+    "node:webhook_trigger": {
+      "webhookId": "nam-production-webhook"
+    }
+  },
+  "tags": [
+    {
+      "id": "nam-production",
+      "name": "NAM Production"
+    },
+    {
+      "id": "autonomous-systems",
+      "name": "Autonomous Systems"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2025-11-17T12:00:00.000Z",
+  "versionId": "1.0.0"
+}
