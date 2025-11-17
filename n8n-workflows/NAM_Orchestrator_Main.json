@@ -1,0 +1,390 @@
+{
+  "name": "NAM Orchestrator Main",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "nam/cycle/start",
+        "options": {},
+        "responseMode": "responseNode",
+        "authentication": "headerAuth"
+      },
+      "id": "webhook_trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300],
+      "webhookId": "nam-cycle-start"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.sample_count }}",
+              "operation": "smaller",
+              "value2": 100
+            }
+          ]
+        }
+      },
+      "id": "cold_start_check",
+      "name": "Cold Start Check",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "workflowId": "={{ $workflow.id }}",
+        "parameters": {
+          "use_thompson": true,
+          "exploration_rate": 0.3,
+          "transfer_learning": true
+        }
+      },
+      "id": "warm_start_procedure",
+      "name": "Warm Start Procedure",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [650, 200]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "=python3 /src/nam/decision/decision_engine.py evaluate --state '{{ $json.state }}' --mode {{ $json.mode }}"
+      },
+      "id": "evaluate_state",
+      "name": "Evaluate System State",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [650, 400]
+    },
+    {
+      "parameters": {
+        "url": "http://redis:6379",
+        "operation": "publish",
+        "channel": "nam:events:stream",
+        "message": "={{ JSON.stringify($json) }}"
+      },
+      "id": "publish_to_redis",
+      "name": "Publish to Redis",
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [850, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /src/nam/metrics/drift_detection.py check --metrics '{{ $json.metrics }}'"
+      },
+      "id": "drift_detection",
+      "name": "Drift Detection",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1050, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.drift_detected }}",
+              "operation": "equals",
+              "value2": "true"
+            }
+          ]
+        }
+      },
+      "id": "check_drift",
+      "name": "Check Drift",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /src/nam/decision/retrain.py --severity {{ $json.drift_severity }}"
+      },
+      "id": "trigger_retraining",
+      "name": "Trigger Model Retraining",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1450, 200]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /src/nam/decision/decision_engine.py decide --context '{{ $json.context }}'"
+      },
+      "id": "make_decision",
+      "name": "Make Decision",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1450, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.confidence }}",
+              "operation": "largerEqual",
+              "value2": 0.7
+            }
+          ]
+        }
+      },
+      "id": "confidence_check",
+      "name": "Confidence Check",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1650, 400]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /src/nam/decision/apply_action.py --action '{{ $json.action }}' --mode autonomous"
+      },
+      "id": "apply_autonomous",
+      "name": "Apply Autonomous",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1850, 300]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /src/nam/decision/apply_action.py --action '{{ $json.action }}' --mode review"
+      },
+      "id": "request_review",
+      "name": "Request Human Review",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1850, 500]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /src/nam/log/immutable_log.py append --entry '{{ JSON.stringify($json) }}' --type decision"
+      },
+      "id": "log_decision",
+      "name": "Log to Immutable Ledger",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [2050, 400]
+    },
+    {
+      "parameters": {
+        "operation": "executeCommand",
+        "command": "python3 /src/nam/metrics/collect_metrics.py measure --after_action true"
+      },
+      "id": "measure_results",
+      "name": "Measure Results",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [2250, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "respond",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [2450, 400]
+    }
+  ],
+  "connections": {
+    "webhook_trigger": {
+      "main": [
+        [
+          {
+            "node": "cold_start_check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "cold_start_check": {
+      "main": [
+        [
+          {
+            "node": "warm_start_procedure",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "evaluate_state",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "warm_start_procedure": {
+      "main": [
+        [
+          {
+            "node": "publish_to_redis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "evaluate_state": {
+      "main": [
+        [
+          {
+            "node": "publish_to_redis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "publish_to_redis": {
+      "main": [
+        [
+          {
+            "node": "drift_detection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "drift_detection": {
+      "main": [
+        [
+          {
+            "node": "check_drift",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "check_drift": {
+      "main": [
+        [
+          {
+            "node": "trigger_retraining",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "make_decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "trigger_retraining": {
+      "main": [
+        [
+          {
+            "node": "make_decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "make_decision": {
+      "main": [
+        [
+          {
+            "node": "confidence_check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "confidence_check": {
+      "main": [
+        [
+          {
+            "node": "apply_autonomous",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "request_review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "apply_autonomous": {
+      "main": [
+        [
+          {
+            "node": "log_decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "request_review": {
+      "main": [
+        [
+          {
+            "node": "log_decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_decision": {
+      "main": [
+        [
+          {
+            "node": "measure_results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "measure_results": {
+      "main": [
+        [
+          {
+            "node": "respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "name": "NAM",
+      "id": "nam-core"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2024-01-01T00:00:00.000Z",
+  "versionId": "1.0.0"
+}
