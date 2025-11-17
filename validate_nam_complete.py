@@ -10,6 +10,7 @@ import time
 import json
 import numpy as np
 from pathlib import Path
+from typing import Dict, List, Any
 
 # Añadir src al path
 sys.path.insert(0, str(Path(__file__).parent))
@@ -38,7 +39,7 @@ class NAMValidator:
 
         self.overall_score = 0.0
 
-    def run_all_validations(self) -> Dict[str, any]:
+    def run_all_validations(self) -> Dict[str, Any]:
         """Ejecuta todas las validaciones"""
         print("\n" + "="*80)
         print(" "*25 + "VALIDACIÓN COMPLETA NAM")

@@ -527,11 +527,18 @@ class HypothesisEngine:
             "best_hypothesis": max(self.hypotheses.values(), key=lambda h: h.probability).hypothesis_id
         }
 
+    def _hypothesis_to_dict(self, h: Hypothesis) -> Dict:
+        """Convierte Hypothesis a dict serializable"""
+        h_dict = asdict(h)
+        # Convertir enum a string
+        h_dict['status'] = h.status.value
+        return h_dict
+
     def _publish_event(self, event_type: str, data: any):
         """Publica evento a Redis"""
         event = {
             "type": event_type,
-            "data": asdict(data) if isinstance(data, Hypothesis) else data,
+            "data": self._hypothesis_to_dict(data) if isinstance(data, Hypothesis) else data,
             "timestamp": np.datetime64('now').astype(str)
         }
 

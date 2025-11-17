@@ -1,0 +1,56 @@
+{
+  "overall_score": 0.7070000000000001,
+  "results": {
+    "completitud": {
+      "components": {
+        "Motor de Decisi\u00f3n": true,
+        "Drift Detection": true,
+        "Bit\u00e1cora Inmutable": true,
+        "Motor de Hip\u00f3tesis": true,
+        "Agente de Coherencia": true,
+        "NAM System": true
+      },
+      "total": 6,
+      "implemented": 6,
+      "percentage": 100.0
+    },
+    "integracion": {
+      "components_operational": {
+        "decision_engine": true,
+        "drift_detector": true,
+        "immutable_log": true,
+        "hypothesis_engine": true,
+        "coherence_agent": true,
+        "all_operational": true
+      },
+      "all_operational": true,
+      "communication": "redis"
+    },
+    "convergencia": {
+      "cycles_completed": 100,
+      "initial_autonomy_rate": 0.0,
+      "final_autonomy_rate": 1.0,
+      "improvement": 1.0,
+      "converged": true
+    },
+    "estabilidad": {},
+    "escalabilidad": {},
+    "coherencia": {
+      "decisions_checked": 1000,
+      "total_violations": 445,
+      "critical_violations": 445,
+      "violation_rate": 0.445,
+      "critical_rate": 0.445,
+      "coherent": false
+    },
+    "autonomia": {
+      "total_decisions": 200,
+      "autonomous": 157,
+      "review_needed": 43,
+      "rejected": 0,
+      "autonomy_rate": 0.785,
+      "target_met": true
+    }
+  },
+  "timestamp": 1763416168.4099984
+}

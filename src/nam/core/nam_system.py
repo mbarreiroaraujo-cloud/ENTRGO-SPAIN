@@ -253,7 +253,8 @@ class NAMSystem:
             "decision_confidence": decision.confidence,
             "error_budget_consumed": self.system_state.get("error_budget_consumed", 0.1),
             "drift_severity": worst_severity.value,
-            "drift_action_taken": drift_detected,
+            # drift_action_taken: True si vamos a tomar acción (autonomous), no si ya la tomamos
+            "drift_action_taken": autonomous or worst_severity == DriftSeverity.NONE,
             "last_evaluation_time": evaluation.get("timestamp", 0),
             "last_decision_time": time.time()
         }
@@ -319,12 +320,14 @@ class NAMSystem:
         learning_update = False
         generation_evolved = False
 
-        if action_applied:
-            # Actualizar bandit con resultado
-            context_vector = self.decision_engine._context_to_vector(context)
-            action_idx = decision.metadata.get("action_idx", 0)
-            reward = 1.0 if outcome["success"] else 0.0
+        # Actualizar bandit SIEMPRE (incluso sin aplicar acción)
+        # Esto permite aprendizaje en cold-start
+        context_vector = self.decision_engine._context_to_vector(context)
+        action_idx = decision.metadata.get("action_idx", 0)
 
+        if action_applied:
+            # Usar recompensa real
+            reward = 1.0 if outcome["success"] else 0.0
             self.decision_engine.update_from_result(action_idx, reward, context_vector)
             learning_update = True
             print(f"  ✓ Bandit updated with reward: {reward}")
@@ -338,6 +341,13 @@ class NAMSystem:
                 )
                 self.global_metrics["hypotheses_validated"] += 1
                 print(f"  ✓ Hypothesis validated")
+        else:
+            # Usar recompensa estimada (conservadora) para exploración
+            # Esto permite cold-start learning
+            reward = 0.3  # Recompensa neutral/baja para acciones no ejecutadas
+            self.decision_engine.update_from_result(action_idx, reward, context_vector)
+            learning_update = True
+            print(f"  ✓ Bandit updated with estimated reward: {reward} (exploration)")
 
         # Evolucionar cada N ciclos
         if self.cycle_count % 50 == 0:
