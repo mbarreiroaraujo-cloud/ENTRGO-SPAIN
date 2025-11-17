@@ -88,6 +88,43 @@
     "strategic_loop_interval_ms": 300000,
     "max_concurrent_decisions": 10
   },
+  "hypothesis": {
+    "max_hypotheses": 100,
+    "min_probability": 0.3,
+    "evolution_rate": 0.1,
+    "crossover_rate": 0.7,
+    "elite_size": 10,
+    "tournament_size": 5,
+    "min_evidence": 10
+  },
+  "coherence": {
+    "check_interval_seconds": 60,
+    "max_violations_tolerated": 5,
+    "severity_threshold": 0.7
+  },
+  "rewards": {
+    "weights": {
+      "performance": 0.4,
+      "cost": 0.3,
+      "reliability": 0.3
+    },
+    "normalization": "auto",
+    "adaptive_weighting": true
+  },
+  "sac": {
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "tau": 0.005,
+    "alpha": 0.2,
+    "buffer_size": 1000000,
+    "batch_size": 256,
+    "network_architecture": [256, 128, 64]
+  },
+  "cvar": {
+    "confidence_level": 0.95,
+    "risk_tolerance": 0.1,
+    "optimization_method": "cvxpy"
+  },
   "safety": {
     "circuit_breaker": {
       "failure_threshold": 5,
