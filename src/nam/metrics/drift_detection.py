@@ -139,12 +139,16 @@ class ChiSquareTest:
         all_data = np.concatenate([baseline, current])
         bins = min(int(np.sqrt(len(all_data))), 50)
 
-        hist_baseline, edges = np.histogram(baseline, bins=bins)
-        hist_current, _ = np.histogram(current, bins=edges)
+        hist_baseline, edges = np.histogram(baseline, bins=bins, density=True)
+        hist_current, _ = np.histogram(current, bins=edges, density=True)
 
-        # Evitar divisiones por cero
-        hist_baseline = hist_baseline + 1
-        hist_current = hist_current + 1
+        # Evitar valores exactamente cero
+        hist_baseline = hist_baseline + 1e-10
+        hist_current = hist_current + 1e-10
+
+        # Normalizar para que sumen lo mismo
+        hist_baseline = hist_baseline / np.sum(hist_baseline)
+        hist_current = hist_current / np.sum(hist_current)
 
         # Chi-square test
         chi2, p_value = stats.chisquare(hist_current, hist_baseline)
