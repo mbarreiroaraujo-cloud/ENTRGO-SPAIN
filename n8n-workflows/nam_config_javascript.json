@@ -1,0 +1,168 @@
+{
+  "system": {
+    "name": "NAM - JavaScript Implementation for n8n Cloud",
+    "version": "2.0.0",
+    "mode": "production",
+    "description": "Complete NAM system converted to JavaScript for n8n Cloud deployment"
+  },
+  "decision_engine": {
+    "n_actions": 10,
+    "n_features": 50,
+    "transition_threshold": 1000,
+    "thompson_sampling": {
+      "alpha_prior": 1.0,
+      "beta_prior": 1.0,
+      "description": "Bayesian priors for Thompson Sampling cold-start"
+    },
+    "linucb": {
+      "alpha": 1.0,
+      "description": "Exploration parameter for LinUCB"
+    },
+    "thresholds": {
+      "autonomous": 0.70,
+      "review": 0.55,
+      "description": "Confidence thresholds for decision classification"
+    },
+    "meta_learning": {
+      "enabled": true,
+      "adaptation_window": 100,
+      "alpha_min": 0.5,
+      "alpha_max": 2.0,
+      "description": "Adaptive hyperparameter tuning based on performance"
+    }
+  },
+  "drift_detection": {
+    "consensus_threshold": 0.5,
+    "baseline_window": 10000,
+    "update_baseline": true,
+    "methods": {
+      "ks_test": {
+        "enabled": true,
+        "description": "Kolmogorov-Smirnov two-sample test"
+      },
+      "chi_square": {
+        "enabled": true,
+        "bins": "auto",
+        "description": "Chi-square test for discrete distributions"
+      },
+      "mmd": {
+        "enabled": true,
+        "kernel": "rbf",
+        "gamma": 1.0,
+        "max_samples": 1000,
+        "description": "Maximum Mean Discrepancy with RBF kernel"
+      },
+      "wasserstein": {
+        "enabled": true,
+        "description": "Wasserstein distance (Earth Mover's Distance)"
+      }
+    },
+    "severity_thresholds": {
+      "low": 0.1,
+      "medium": 0.3,
+      "high": 0.5,
+      "critical": 0.7
+    }
+  },
+  "hypothesis_engine": {
+    "max_hypotheses": 100,
+    "min_probability": 0.3,
+    "evolution_rate": 0.1,
+    "crossover_rate": 0.7,
+    "mutation_rate": 0.2,
+    "elite_size": 5,
+    "tournament_size": 3,
+    "validation_threshold": 0.6,
+    "description": "Genetic algorithm parameters for hypothesis evolution"
+  },
+  "coherence_agent": {
+    "check_interval_seconds": 60,
+    "severity_threshold": 0.7,
+    "invariants": {
+      "resource_limits": {
+        "enabled": true,
+        "cpu_max": 1.0,
+        "memory_max": 1.0
+      },
+      "confidence_validation": {
+        "enabled": true,
+        "min": 0.0,
+        "max": 1.0
+      },
+      "slo_budget": {
+        "enabled": true,
+        "error_budget_max": 0.9
+      },
+      "drift_action": {
+        "enabled": true,
+        "critical_requires_action": true
+      }
+    }
+  },
+  "nam_system": {
+    "cycle_interval_ms": 5000,
+    "max_history_size": 10000,
+    "evolution_frequency": 50,
+    "log_retention_days": 30,
+    "autonomous_mode": true
+  },
+  "resilience": {
+    "circuit_breaker": {
+      "enabled": true,
+      "failure_threshold": 5,
+      "timeout_ms": 60000
+    },
+    "retry": {
+      "enabled": true,
+      "max_attempts": 3,
+      "backoff_ms": 1000,
+      "backoff_multiplier": 2
+    },
+    "timeout": {
+      "decision_ms": 5000,
+      "drift_detection_ms": 10000,
+      "hypothesis_generation_ms": 3000
+    }
+  },
+  "optimization": {
+    "memory_pooling": {
+      "enabled": true,
+      "pool_max_size": 100
+    },
+    "lazy_evaluation": {
+      "enabled": true,
+      "cache_expiry_ms": 60000
+    },
+    "adaptive_sampling": {
+      "enabled": true,
+      "max_dataset_size": 10000
+    },
+    "incremental_updates": {
+      "enabled": true,
+      "description": "Use incremental matrix updates instead of full recomputation"
+    }
+  },
+  "n8n_cloud": {
+    "max_execution_time_ms": 300000,
+    "max_memory_mb": 100,
+    "chunk_size": 1000,
+    "use_static_data": true,
+    "compression_threshold_bytes": 50000
+  },
+  "monitoring": {
+    "metrics": {
+      "cycle_duration": true,
+      "confidence_level": true,
+      "drift_rate": true,
+      "autonomy_rate": true,
+      "hypothesis_count": true,
+      "coherence_score": true
+    },
+    "alerts": {
+      "critical_drift": true,
+      "low_confidence": true,
+      "coherence_violation": true,
+      "circuit_breaker_open": true
+    }
+  }
+}
